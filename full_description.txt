@@ -1,0 +1,5 @@
+StreamAlert does one thing: you add movies, and it alerts you when one becomes available to stream, rent, or buy.
+
+No account, ads, tracking, recommendations, reviews, or social feed. Your watchlist stays on your phone.
+
+Requires your own free TMDB API key, entered in Settings and stored only on your phone. This product uses the TMDB API but is not endorsed or certified by TMDB.

@@ -1,0 +1,1 @@
+Rent/buy counts as available. Any provider counts.
