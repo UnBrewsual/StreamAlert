@@ -16,6 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.streamalert.app.data.local.UserSettings
+import com.streamalert.app.data.local.WatchedMovieEntity
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import com.streamalert.app.model.SupportedRegions
 import com.streamalert.app.notifications.NotificationHelper
 
@@ -28,12 +31,40 @@ fun SettingsScreen(
     onToggleAlerts: (Boolean) -> Unit,
     onToggleRentAlerts: (Boolean) -> Unit,
     onSaveTmdbApiKey: (String) -> Unit,
+    movies: List<WatchedMovieEntity>,
+    onImportJson: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     var showRegionDialog by remember { mutableStateOf(false) }
     var tmdbKeyInput by remember(settings.tmdbApiKey) { mutableStateOf(settings.tmdbApiKey) }
 
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(Json.encodeToString(movies).toByteArray())
+                }
+            }.onSuccess { backupMessage = "Exported ${movies.size} movies." }
+                .onFailure { backupMessage = "Export failed." }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.readText()
+                    ?: error("Empty file")
+            }.onSuccess { json ->
+                onImportJson(json)
+                backupMessage = "Import started."
+            }.onFailure { backupMessage = "Import failed." }
+        }
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -130,6 +161,23 @@ fun SettingsScreen(
                         }
 
                     }
+                }
+            }
+
+            item {
+                Text("Watchlist Backup", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { exportLauncher.launch("streamalert-backup.json") }) {
+                        Text("Export")
+                    }
+                    OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) }) {
+                        Text("Import")
+                    }
+                }
+                backupMessage?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 

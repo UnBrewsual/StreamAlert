@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import com.streamalert.app.data.local.UserSettings
 import com.streamalert.app.data.local.WatchedMovieEntity
 import com.streamalert.app.isOnline
@@ -36,12 +38,20 @@ fun HomeScreen(
     onRefreshClick: () -> Unit,
     onAddMovieClick: () -> Unit,
     onMovieClick: (Int) -> Unit,
+    onDeleteMovie: (WatchedMovieEntity) -> Unit,
+    onRestoreMovie: (WatchedMovieEntity) -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val online = remember(movies, isRefreshing) { context.isOnline() }
+    val sortedMovies = remember(movies) {
+        movies.sortedBy { it.releaseYear.toIntOrNull() ?: Int.MAX_VALUE }
+    }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -136,12 +146,55 @@ fun HomeScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(movies, key = { it.tmdbId }) { movie ->
-                        WatchlistMovieCard(
-                            movie = movie,
-                            selectedServiceKeys = settings.selectedServiceKeys,
-                            onClick = { onMovieClick(movie.tmdbId) }
+                    items(sortedMovies, key = { it.tmdbId }) { movie ->
+                        val dismissState = rememberSwipeToDismissBoxState(
+                            confirmValueChange = { value ->
+                                if (value == SwipeToDismissBoxValue.EndToStart) {
+                                    onDeleteMovie(movie)
+                                    scope.launch {
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "Removed ${movie.title}",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            onRestoreMovie(movie)
+                                        }
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                         )
+                        SwipeToDismissBox(
+                            state = dismissState,
+                            enableDismissFromStartToEnd = false,
+                            backgroundContent = {
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                    modifier = Modifier.fillMaxSize()
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize().padding(end = 20.dp),
+                                        contentAlignment = Alignment.CenterEnd
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Delete,
+                                            contentDescription = "Delete",
+                                            tint = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            WatchlistMovieCard(
+                                movie = movie,
+                                selectedServiceKeys = settings.selectedServiceKeys,
+                                onClick = { onMovieClick(movie.tmdbId) }
+                            )
+                        }
                     }
                 }
             }
@@ -156,10 +209,10 @@ private fun WatchlistMovieCard(
     onClick: () -> Unit
 ) {
     val availableOnUserServices = remember(movie.streamProviders) {
-        movie.streamProviders.map { it.providerName }.distinct()
+        movie.streamProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) }.map { it.providerName }.distinct()
     }
 
-    val rentBuyNames = remember(movie.rentProviders, movie.buyProviders) { (movie.rentProviders + movie.buyProviders).map { it.providerName }.distinct() }
+    val rentBuyNames = remember(movie.rentProviders, movie.buyProviders) { (movie.rentProviders + movie.buyProviders).filterNot { it.providerName.contains("Fandango", ignoreCase = true) }.map { it.providerName }.distinct() }
     val isAvailable = availableOnUserServices.isNotEmpty() || rentBuyNames.isNotEmpty()
 
     Surface(

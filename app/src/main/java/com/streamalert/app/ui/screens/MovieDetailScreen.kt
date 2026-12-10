@@ -130,7 +130,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(24.dp))
             ProviderGroupSection(
                 title = "Stream (included)",
-                providers = movie.streamProviders,
+                providers = movie.streamProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = true
             )
@@ -138,7 +138,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(16.dp))
             ProviderGroupSection(
                 title = "Rent",
-                providers = movie.rentProviders,
+                providers = movie.rentProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = false
             )
@@ -146,7 +146,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(16.dp))
             ProviderGroupSection(
                 title = "Buy",
-                providers = movie.buyProviders,
+                providers = movie.buyProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = false
             )

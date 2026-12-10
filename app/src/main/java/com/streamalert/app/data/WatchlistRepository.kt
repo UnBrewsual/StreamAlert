@@ -66,6 +66,14 @@ class WatchlistRepository(
         dao.deleteById(tmdbId)
     }
 
+    suspend fun restoreMovie(movie: WatchedMovieEntity) {
+        dao.upsert(movie)
+    }
+
+    suspend fun importMovies(movies: List<WatchedMovieEntity>) {
+        movies.forEach { dao.upsert(it) }
+    }
+
     suspend fun refreshSingleMovie(
         movie: WatchedMovieEntity,
         region: String,
@@ -134,7 +142,8 @@ class WatchlistRepository(
             ?: return Triple(emptyList(), emptyList(), emptyList())
 
         fun List<TmdbProviderDto>.toUniqueEntries(): List<ProviderEntry> =
-            sortedBy { it.displayPriority }
+            filterNot { it.providerName.contains("Fandango", ignoreCase = true) }
+                .sortedBy { it.displayPriority }
                 .distinctBy { it.providerId }
                 .map { ProviderEntry(it.providerId, it.providerName) }
 
