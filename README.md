@@ -1,5 +1,7 @@
 # StreamAlert
 
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="300" alt="StreamAlert home screen">
+
 Single-purpose Android app: add movies, get an alert when one becomes available to stream, rent, or buy.
 
 No account. No ads. No tracking. No recommendations, reviews, or social feed. Watchlist stays on your phone.
