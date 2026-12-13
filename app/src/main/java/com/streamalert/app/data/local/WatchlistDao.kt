@@ -9,7 +9,11 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WatchlistDao {
-    @Query("SELECT * FROM watchlist_movies ORDER BY addedAtEpochMs DESC")
+    @Query(
+        "SELECT * FROM watchlist_movies " +
+            "ORDER BY CASE WHEN COALESCE(NULLIF(releaseDate, ''), NULLIF(NULLIF(releaseYear, ''), '—')) IS NULL THEN 1 ELSE 0 END, " +
+            "COALESCE(NULLIF(releaseDate, ''), NULLIF(NULLIF(releaseYear, ''), '—')) ASC, title ASC"
+    )
     fun observeAll(): Flow<List<WatchedMovieEntity>>
 
     @Query("SELECT * FROM watchlist_movies")

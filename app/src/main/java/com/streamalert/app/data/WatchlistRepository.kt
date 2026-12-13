@@ -43,10 +43,12 @@ class WatchlistRepository(
         val initialRentIds = rent.map { it.providerId }.toSet()
 
         val existing = dao.getByIdOnce(tmdbId)
+        val releaseDate = detail.releaseDate?.trim().orEmpty()
         val entity = WatchedMovieEntity(
             tmdbId = detail.id,
             title = detail.title,
-            releaseYear = detail.releaseDate?.take(4).orEmpty().ifBlank { "—" },
+            releaseYear = releaseDate.take(4).ifBlank { "—" },
+            releaseDate = releaseDate,
             overview = detail.overview,
             posterPath = detail.posterPath,
             imdbId = detail.imdbId,
@@ -64,14 +66,6 @@ class WatchlistRepository(
 
     suspend fun removeMovie(tmdbId: Int) {
         dao.deleteById(tmdbId)
-    }
-
-    suspend fun restoreMovie(movie: WatchedMovieEntity) {
-        dao.upsert(movie)
-    }
-
-    suspend fun importMovies(movies: List<WatchedMovieEntity>) {
-        movies.forEach { dao.upsert(it) }
     }
 
     suspend fun refreshSingleMovie(
@@ -93,9 +87,11 @@ class WatchlistRepository(
         val newlyAvailableRentProviders = rent
             .filter { it.providerId !in movie.notifiedRentProviderIds }
 
+        val releaseDate = detail.releaseDate?.trim().orEmpty().ifBlank { movie.releaseDate }
         val updated = movie.copy(
             title = detail.title,
-            releaseYear = detail.releaseDate?.take(4).orEmpty().ifBlank { movie.releaseYear },
+            releaseYear = releaseDate.take(4).ifBlank { movie.releaseYear },
+            releaseDate = releaseDate,
             overview = detail.overview.ifBlank { movie.overview },
             posterPath = detail.posterPath ?: movie.posterPath,
             imdbId = detail.imdbId ?: movie.imdbId,
@@ -142,8 +138,7 @@ class WatchlistRepository(
             ?: return Triple(emptyList(), emptyList(), emptyList())
 
         fun List<TmdbProviderDto>.toUniqueEntries(): List<ProviderEntry> =
-            filterNot { it.providerName.contains("Fandango", ignoreCase = true) }
-                .sortedBy { it.displayPriority }
+            sortedBy { it.displayPriority }
                 .distinctBy { it.providerId }
                 .map { ProviderEntry(it.providerId, it.providerName) }
 

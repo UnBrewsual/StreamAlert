@@ -18,8 +18,6 @@ import com.streamalert.app.notifications.NotificationHelper
 import com.streamalert.app.ui.screens.*
 import com.streamalert.app.worker.WorkScheduler
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
-import com.streamalert.app.data.local.WatchedMovieEntity
 
 private object Routes {
     const val ONBOARDING = "onboarding"
@@ -94,12 +92,11 @@ fun StreamAlertApp(
                     }
                 },
                 onAddMovieClick = { navController.navigate(Routes.ADD_MOVIE) },
-                onMovieClick = { id -> navController.navigate(Routes.movieDetail(id)) },
+				onMovieClick = { id -> navController.navigate(Routes.movieDetail(id)) },
                 onDeleteMovie = { movie ->
-                    scope.launch { container.watchlistRepository.removeMovie(movie.tmdbId) }
-                },
-                onRestoreMovie = { movie ->
-                    scope.launch { container.watchlistRepository.restoreMovie(movie) }
+                    scope.launch {
+                        container.watchlistRepository.removeMovie(movie.tmdbId)
+                    }
                 },
                 onSettingsClick = { navController.navigate(Routes.SETTINGS) }
             )
@@ -185,16 +182,6 @@ fun StreamAlertApp(
                 onSaveTmdbApiKey = { key ->
                     scope.launch {
                         container.preferencesRepository.setTmdbApiKey(key)
-                    }
-                },
-                movies = watchlist,
-                onImportJson = { json ->
-                    scope.launch {
-                        runCatching {
-                            val imported = Json { ignoreUnknownKeys = true }
-                                .decodeFromString<List<WatchedMovieEntity>>(json)
-                            container.watchlistRepository.importMovies(imported)
-                        }
                     }
                 },
                 onBack = { navController.popBackStack() }

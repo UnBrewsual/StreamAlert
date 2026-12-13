@@ -13,12 +13,12 @@ data class ProviderEntry(
     val providerName: String
 )
 
-@Serializable
 @Entity(tableName = "watchlist_movies")
 data class WatchedMovieEntity(
     @PrimaryKey val tmdbId: Int,
     val title: String,
     val releaseYear: String,
+    val releaseDate: String = "",
     val overview: String,
     val posterPath: String?,
     val imdbId: String?,

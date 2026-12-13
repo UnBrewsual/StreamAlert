@@ -2,12 +2,13 @@ package com.streamalert.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -15,19 +16,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
 import com.streamalert.app.data.local.UserSettings
 import com.streamalert.app.data.local.WatchedMovieEntity
 import com.streamalert.app.isOnline
-import com.streamalert.app.model.StreamingService
 import com.streamalert.app.ui.formatCheckedDate
+import com.streamalert.app.ui.formatReleaseDate
 import com.streamalert.app.ui.tmdbPosterUrl
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,19 +46,12 @@ fun HomeScreen(
     onAddMovieClick: () -> Unit,
     onMovieClick: (Int) -> Unit,
     onDeleteMovie: (WatchedMovieEntity) -> Unit,
-    onRestoreMovie: (WatchedMovieEntity) -> Unit,
     onSettingsClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
     val online = remember(movies, isRefreshing) { context.isOnline() }
-    val sortedMovies = remember(movies) {
-        movies.sortedBy { it.releaseYear.toIntOrNull() ?: Int.MAX_VALUE }
-    }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -146,48 +146,9 @@ fun HomeScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(sortedMovies, key = { it.tmdbId }) { movie ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                if (value == SwipeToDismissBoxValue.EndToStart) {
-                                    onDeleteMovie(movie)
-                                    scope.launch {
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = "Removed ${movie.title}",
-                                            actionLabel = "Undo",
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            onRestoreMovie(movie)
-                                        }
-                                    }
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                        )
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = false,
-                            backgroundContent = {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.fillMaxSize()
-                                ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize().padding(end = 20.dp),
-                                        contentAlignment = Alignment.CenterEnd
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Delete",
-                                            tint = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                    }
-                                }
-                            }
+                    items(movies, key = { it.tmdbId }) { movie ->
+                        HoldToDeleteMovieRow(
+                            onDelete = { onDeleteMovie(movie) }
                         ) {
                             WatchlistMovieCard(
                                 movie = movie,
@@ -203,16 +164,117 @@ fun HomeScreen(
 }
 
 @Composable
+private fun HoldToDeleteMovieRow(
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val density = LocalDensity.current
+    val revealWidth = 132.dp
+    val armThreshold = 84.dp
+    val maxRevealPx = remember(density) { with(density) { revealWidth.toPx() } }
+    val armPx = remember(density) { with(density) { armThreshold.toPx() } }
+
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var isArmed by remember { mutableStateOf(false) }
+    var isHolding by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isArmed, isHolding) {
+        if (isArmed && isHolding) {
+            delay(1_000L)
+            onDelete()
+            offsetX = 0f
+            isArmed = false
+            isHolding = false
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(MaterialTheme.shapes.medium)
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(if (isArmed) Color(0xFFB3261E) else MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 16.dp)
+                .pointerInput(isArmed) {
+                    detectTapGestures(
+                        onPress = {
+                            if (isArmed) {
+                                isHolding = true
+                                try {
+                                    awaitRelease()
+                                } finally {
+                                    isHolding = false
+                                }
+                            }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            if (isArmed) {
+                Text(
+                    text = if (isHolding) "Keep holding..." else "Hold to delete",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (abs(offsetX) >= armPx) {
+                                offsetX = -maxRevealPx
+                                isArmed = true
+                            } else {
+                                offsetX = 0f
+                                isArmed = false
+                                isHolding = false
+                            }
+                        },
+                        onDragCancel = {
+                            offsetX = 0f
+                            isArmed = false
+                            isHolding = false
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = (offsetX + dragAmount).coerceIn(-maxRevealPx, 0f)
+                            offsetX = next
+                            if (abs(next) < armPx) {
+                                isArmed = false
+                                isHolding = false
+                            }
+                        }
+                    )
+                },
+            content = content
+        )
+    }
+}
+
+@Composable
 private fun WatchlistMovieCard(
     movie: WatchedMovieEntity,
     selectedServiceKeys: Set<String>,
     onClick: () -> Unit
 ) {
     val availableOnUserServices = remember(movie.streamProviders) {
-        movie.streamProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) }.map { it.providerName }.distinct()
+        movie.streamProviders.map { it.providerName }.distinct()
     }
 
-    val rentBuyNames = remember(movie.rentProviders, movie.buyProviders) { (movie.rentProviders + movie.buyProviders).filterNot { it.providerName.contains("Fandango", ignoreCase = true) }.map { it.providerName }.distinct() }
+    val rentBuyNames = remember(movie.rentProviders, movie.buyProviders) {
+        (movie.rentProviders + movie.buyProviders).map { it.providerName }.distinct()
+    }
     val isAvailable = availableOnUserServices.isNotEmpty() || rentBuyNames.isNotEmpty()
 
     Surface(
@@ -250,7 +312,10 @@ private fun WatchlistMovieCard(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = movie.releaseYear,
+                    text = formatReleaseDate(
+                        movie.releaseDate,
+                        fallback = movie.releaseYear.ifBlank { "—" }
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

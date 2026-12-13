@@ -24,6 +24,7 @@ import com.streamalert.app.data.local.WatchedMovieEntity
 import com.streamalert.app.isOnline
 import com.streamalert.app.model.StreamingService
 import com.streamalert.app.ui.formatCheckedDate
+import com.streamalert.app.ui.formatReleaseDate
 import com.streamalert.app.ui.tmdbPosterUrl
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -103,7 +104,10 @@ fun MovieDetailScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = movie.releaseYear,
+                        text = formatReleaseDate(
+                            movie.releaseDate,
+                            fallback = movie.releaseYear.ifBlank { "—" }
+                        ),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,7 +134,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(24.dp))
             ProviderGroupSection(
                 title = "Stream (included)",
-                providers = movie.streamProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
+                providers = movie.streamProviders,
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = true
             )
@@ -138,7 +142,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(16.dp))
             ProviderGroupSection(
                 title = "Rent",
-                providers = movie.rentProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
+                providers = movie.rentProviders,
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = false
             )
@@ -146,7 +150,7 @@ fun MovieDetailScreen(
             Spacer(Modifier.height(16.dp))
             ProviderGroupSection(
                 title = "Buy",
-                providers = movie.buyProviders.filterNot { it.providerName.contains("Fandango", ignoreCase = true) },
+                providers = movie.buyProviders,
                 selectedServiceKeys = selectedServiceKeys,
                 highlightOwned = false
             )

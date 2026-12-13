@@ -1,2 +1,7 @@
-*.apk
-StreamAlert-source.zip
+.gradle/
+.kotlin/
+local.properties
+app/build/
+build/
+*.iml
+.idea/

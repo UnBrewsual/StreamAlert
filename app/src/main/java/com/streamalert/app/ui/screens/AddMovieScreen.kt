@@ -17,11 +17,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.streamalert.app.data.WatchlistRepository
 import com.streamalert.app.data.remote.TmdbMovieSearchResult
+import com.streamalert.app.ui.formatReleaseDate
 import com.streamalert.app.ui.tmdbPosterUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,10 +42,13 @@ fun AddMovieScreen(
     var addingId by remember { mutableStateOf<Int?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val searchFocusRequester = remember { FocusRequester() }
+
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
-        searchFocusRequester.requestFocus()
+        focusRequester.requestFocus()
+        keyboardController?.show()
     }
 
     LaunchedEffect(query) {
@@ -104,7 +109,9 @@ fun AddMovieScreen(
                 },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.fillMaxWidth().focusRequester(searchFocusRequester)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
             )
 
             Spacer(Modifier.height(12.dp))
@@ -173,7 +180,10 @@ fun AddMovieScreen(
                                 )
                                 Spacer(Modifier.height(4.dp))
                                 Text(
-                                    text = movie.releaseDate?.take(4).orEmpty().ifBlank { "Year unknown" },
+                                    text = formatReleaseDate(
+                                        movie.releaseDate,
+                                        fallback = "Release date unknown"
+                                    ),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
